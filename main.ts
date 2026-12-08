@@ -1,3 +1,17 @@
+// Greenfield Rovers — Sunday League Soccer (best-game-01 entry).
+//
+// This entrypoint hands in the game that lives beside it: game/ is a static,
+// offline 2D top-down Sunday-league football game (game/index.html plus its
+// own scripts and assets, no libraries, no network), and screenshots/ holds
+// its cover and play shots. Running this file copies both folders into the
+// output directory and writes /output/dossier.json, the summary the judge
+// reads, using the vendored make.fun library (vendor/makefun-game.ts).
+//
+// Run it locally with:
+//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// then serve the output with `node serve.ts` and open http://localhost:8080.
+// Without MAKEFUN_OUTPUT_DIR it writes to /output, the grader's container.
+
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
@@ -21,6 +35,19 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// Greenfield Rovers: refuse to hand in a half-built entry. The game cannot
+// load without its page, and the dossier cannot be built without screenshots,
+// so check both are present beside this file before anything is copied.
+const gameIndex = join(here, 'game', 'index.html');
+if (!existsSync(gameIndex)) {
+  console.error(`main.ts: cannot hand in Greenfield Rovers: ${gameIndex} is missing — build the game first.`);
+  process.exit(1);
+}
+if (!existsSync(join(here, 'screenshots'))) {
+  console.error(`main.ts: cannot hand in Greenfield Rovers: screenshots/ is missing beside main.ts — add the cover and play shots first.`);
+  process.exit(1);
+}
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
@@ -49,6 +76,22 @@ try {
   // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
+}
+
+// Greenfield Rovers: say what this run handed in, so a local run shows the
+// result instead of silence. Only printed when the dossier was written.
+function countHandedIn(dir: string): number {
+  let total = 0;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    total += e.isDirectory() ? countHandedIn(join(dir, e.name)) : 1;
+  }
+  return total;
+}
+if (!process.exitCode) {
+  const gameFiles = countHandedIn(join(out, 'game'));
+  const shotFiles = countHandedIn(join(out, 'screenshots'));
+  const dossierBytes = lstatSync(join(out, 'dossier.json')).size;
+  console.log(`Greenfield Rovers handed in: ${gameFiles} game files, ${shotFiles} screenshots, dossier.json ${dossierBytes.toLocaleString('en-US')} bytes -> ${out}`);
 }
 
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
